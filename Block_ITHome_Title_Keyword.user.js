@@ -2,7 +2,7 @@
 // @name         IT之家 综合优化（关键词屏蔽+免登录显示大图+去红包广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      4.3
+// @version      4.5
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -22,6 +22,11 @@
     const STORAGE_MIN_INTERACTION = 'ithome_comment_min_interaction';
     const STORAGE_DOWNVOTE_RATIO = 'ithome_comment_downvote_percent';
     const LEGACY_STORAGE_DOWNVOTE_RATIO = 'ithome_comment_downvote_ratio';
+    const STORAGE_BLOCK_DEFAULT_USERS = 'ithome_block_default_users';
+
+    function shouldBlockDefaultUsers() {
+        return localStorage.getItem(STORAGE_BLOCK_DEFAULT_USERS) !== 'false';
+    }
 
     function getKeywords() {
         try {
@@ -557,25 +562,10 @@
         let updated = false;
         let isBlocked = false;
 
-        // 1. 根据软媒通行证数字ID进行屏蔽（不再根据用户名屏蔽）
+        // 1. 根据软媒通行证数字ID进行屏蔽
         if (info.userId) {
             if (list.some(item => item[1] === info.userId)) {
                 isBlocked = true;
-            }
-        }
-
-        // 2. 兼容旧黑名单：对比原本已拉黑但没保存过用户id和href的用户(只保存了用户名user-name)，
-        //    遇到相同名字，更新黑名单，为其添加用户id和href
-        if (info.username && info.userId) {
-            for (let i = 0; i < list.length; i++) {
-                const item = list[i];
-                if (item[0] === info.username && !item[1]) {
-                    item[1] = info.userId;
-                    item[2] = info.href || item[2] || '';
-                    updated = true;
-                    isBlocked = true;
-                    console.log(`[屏蔽] 兼容旧黑名单：已为用户 "${info.username}" 补全通行证ID (${info.userId}) 和链接`);
-                }
             }
         }
 
@@ -684,11 +674,24 @@
         }
     }
 
+    function blockDefaultUsernameComment(nameEl, info) {
+        if (!shouldBlockDefaultUsers() || !info?.username) return;
+        if (!/^(?:软媒新友|软媒用户)\d{7}$/.test(info.username)) return;
+
+        const li = nameEl.closest('li');
+        if (li && !li.dataset.defaultUsernameBlocked) {
+            li.dataset.defaultUsernameBlocked = 'true';
+            li.style.display = 'none';
+            console.log(`[屏蔽] 默认用户名评论已隐藏: ${info.username}`);
+        }
+    }
+
     function applyBlacklistToComments(root) {
         const nameEls = root.querySelectorAll ? root.querySelectorAll('.user-name') : [];
         nameEls.forEach(el => {
             const info = getUserInfo(el);
             addBlockButton(el, info);
+            blockDefaultUsernameComment(el, info);
             blockBlacklistedUserComment(el, info);
         });
     }
@@ -1061,6 +1064,45 @@
         autoSaveHint.style.cssText = 'font-size:10px;color:#999;padding:1px 0;';
         autoSaveHint.textContent = '修改后自动保存';
         menu.appendChild(autoSaveHint);
+
+        const defaultUserSep = document.createElement('hr');
+        defaultUserSep.style.cssText = 'border:none;border-top:1px solid #eee;margin:4px 0;';
+        menu.appendChild(defaultUserSep);
+
+        const defaultUserSectionTitle = document.createElement('div');
+        defaultUserSectionTitle.style.cssText = 'font-size:11px;color:#999;padding:2px 0;';
+        defaultUserSectionTitle.textContent = '默认用户名屏蔽';
+        menu.appendChild(defaultUserSectionTitle);
+
+        const defaultUserRow = document.createElement('div');
+        defaultUserRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#333;padding:3px 0;';
+        const defaultUserLabel = document.createElement('span');
+        defaultUserLabel.textContent = '屏蔽默认用户名评论';
+        const defaultUserToggle = document.createElement('button');
+        defaultUserToggle.type = 'button';
+        defaultUserToggle.setAttribute('role', 'switch');
+        defaultUserToggle.style.cssText = 'position:relative;width:36px;height:20px;padding:0;border:0;border-radius:10px;cursor:pointer;flex:none;transition:background 0.2s;background:#34c759;';
+        const defaultUserKnob = document.createElement('span');
+        defaultUserKnob.style.cssText = 'position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.25);transition:left 0.2s;';
+        defaultUserToggle.appendChild(defaultUserKnob);
+        function updateDefaultUserToggle() {
+            const enabled = shouldBlockDefaultUsers();
+            defaultUserToggle.setAttribute('aria-checked', String(enabled));
+            defaultUserToggle.setAttribute('aria-label', '屏蔽默认用户名评论');
+            defaultUserToggle.style.background = enabled ? '#34c759' : '#c7c7cc';
+            defaultUserKnob.style.left = enabled ? '18px' : '2px';
+        }
+        updateDefaultUserToggle();
+        defaultUserToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const enabled = !shouldBlockDefaultUsers();
+            localStorage.setItem(STORAGE_BLOCK_DEFAULT_USERS, String(enabled));
+            updateDefaultUserToggle();
+            if (enabled) applyBlacklistToComments(document.body);
+        });
+        defaultUserRow.appendChild(defaultUserLabel);
+        defaultUserRow.appendChild(defaultUserToggle);
+        menu.appendChild(defaultUserRow);
 
         minInput.addEventListener('input', () => {
             const minVal = parseInt(minInput.value, 10);
