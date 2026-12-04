@@ -11,7 +11,7 @@
 
 <h2>✨ Features</h2>
 <ul>
-<li>🔇 <strong>Keyword Blocking</strong>: Auto-hides news items whose titles contain specified keywords.</li>
+<li>🔇 <strong>Keyword Blocking</strong>: Each rule can contain one or more keywords. A news item or carousel slide is hidden only when its title contains every keyword in a rule.</li>
 <li>🎠 <strong>Carousel Optimization</strong>: Removes matched slides from the top banner without breaking autoplay of the remaining ones.</li>
 <li>📵 <strong>Auto Close Bottom Banner</strong>: Simulates a click on the "Open App" bottom banner to close it automatically.</li>
 <li>👻 <strong>Hide "Open App" Icon</strong>: Permanently hides the floating "Open in App" button at the bottom-right corner.</li>
@@ -67,7 +67,7 @@ target="_blank">Script Cat</a></li>
 <p>All settings can be configured directly on the page via the <strong>"Blacklist" management button</strong> in the bottom-right corner. Changes are saved to the browser's localStorage automatically — no code editing required.</p>
 
 <h3>Blocked Keywords</h3>
-<p>Enter keywords in the text area of the config panel (separated by commas), then click "Save Keywords" to apply.</p>
+<p>Open <strong>"View Blocked Keywords"</strong> from the bottom-right management panel to add a rule. A rule can contain one keyword or multiple keywords separated by spaces. All keywords in a rule must appear in the title for it to match; separate rules use OR logic, so any matching rule blocks the title. Half-width spaces, full-width spaces, and other English or Chinese whitespace are accepted. Whitespace is normalized to single half-width spaces when a rule is saved.</p>
 
 <h3>Comment Blocking Settings</h3>
 <ul>
@@ -87,7 +87,7 @@ target="_blank">Script Cat</a></li>
 <p>To change default values in the code, modify the <code>DEFAULT_KEYWORDS</code> array at the top of the script:</p>
 <pre><code class="language-javascript">const DEFAULT_KEYWORDS = [];
 </code></pre>
-<p>Defaults are used on first load. Once you save settings via the panel, they override the defaults.</p>
+<p>Defaults are used on first load. Once you save settings via the panel, they override the defaults. Each array element is one rule; use spaces within a string to define a rule with multiple keywords.</p>
 
 <h2>📜 License</h2>
 <p>MIT License © Hubupup</p>

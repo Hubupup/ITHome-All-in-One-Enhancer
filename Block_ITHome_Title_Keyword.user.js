@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IT之家 综合优化（关键词屏蔽+免登录显示大图+去红包广告+用户黑名单）
+// @name         IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      4.5
+// @version      4.6
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -224,10 +224,21 @@
         input.click();
     }
 
+    function parseKeywordRule(rule) {
+        return String(rule || '').split(/[\s\u3000]+/).filter(Boolean);
+    }
+
+    function matchesKeywordRules(title) {
+        return getKeywords().some(rule => {
+            const terms = parseKeywordRule(rule);
+            return terms.length > 0 && terms.every(term => title.includes(term));
+        });
+    }
+
     // ==================== 新闻列表屏蔽 ====================
     function blockList(titleEl) {
         const text = titleEl.innerText.trim();
-        if (getKeywords().some(kw => text.includes(kw))) {
+        if (matchesKeywordRules(text)) {
             const item = titleEl.closest('.placeholder, .news-item');
             if (item) {
                 item.style.display = 'none';
@@ -279,7 +290,7 @@
 
     function blockBanner(titleEl) {
         const text = titleEl.innerText.trim();
-        if (!getKeywords().some(kw => text.includes(kw))) return;
+        if (!matchesKeywordRules(text)) return;
 
         const slide = titleEl.closest('.swiper-slide');
         if (!slide) return;
@@ -845,7 +856,17 @@
         const header = document.createElement('div');
         header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee;';
         const title = document.createElement('div');
-        title.style.cssText = 'font-size:15px;font-weight:600;color:#333;';
+        title.style.cssText = 'font-size:15px;font-weight:600;color:#333;display:flex;align-items:center;gap:6px;';
+        const titleText = document.createElement('span');
+        const keywordHelpBtn = document.createElement('button');
+        keywordHelpBtn.type = 'button';
+        keywordHelpBtn.textContent = '?';
+        keywordHelpBtn.title = '查看屏蔽规则说明';
+        keywordHelpBtn.style.cssText = 'width:16px;height:16px;padding:0;border:1px solid #aaa;border-radius:50%;background:#fff;color:#777;font-size:11px;line-height:14px;text-align:center;cursor:pointer;flex:none;';
+        keywordHelpBtn.onclick = (e) => {
+            e.stopPropagation();
+            alert('每条规则可以包含一个或多个关键词，多个关键词用空格分隔。标题同时包含该规则中的所有关键词时才会屏蔽；多条规则之间满足任意一条即可屏蔽。');
+        };
         const closeBtn = document.createElement('div');
         closeBtn.style.cssText = 'font-size:20px;color:#999;cursor:pointer;line-height:1;padding:0 4px;user-select:none;';
         closeBtn.innerHTML = '&times;';
@@ -858,7 +879,7 @@
 
         function renderList() {
             const keywords = getKeywords();
-            title.textContent = `屏蔽关键词 (${keywords.length})`;
+            titleText.textContent = `屏蔽关键词 (${keywords.length})`;
             listContainer.replaceChildren();
 
             if (keywords.length === 0) {
@@ -890,6 +911,8 @@
                 listContainer.appendChild(row);
             });
         }
+        title.appendChild(titleText);
+        title.appendChild(keywordHelpBtn);
         renderList();
 
         const footer = document.createElement('div');
@@ -899,14 +922,14 @@
         inputRow.style.cssText = 'display:flex;gap:6px;align-items:center;';
         const keywordInput = document.createElement('input');
         keywordInput.type = 'text';
-        keywordInput.placeholder = '输入关键词';
+        keywordInput.placeholder = '支持匹配标题单个或多个关键词，多个关键词用空格分开';
         keywordInput.style.cssText = 'flex:1;min-width:0;padding:6px 8px;font-size:12px;border:1px solid #ddd;border-radius:4px;outline:none;box-sizing:border-box;';
 
         const addBtn = document.createElement('button');
         addBtn.textContent = '添加';
         addBtn.style.cssText = 'padding:6px 12px;font-size:12px;color:#fff;background:#4a90d9;border:none;border-radius:4px;cursor:pointer;white-space:nowrap;flex-shrink:0;';
         addBtn.onclick = () => {
-            const keyword = keywordInput.value.trim();
+            const keyword = keywordInput.value.trim().replace(/[\s\u3000]+/g, ' ');
             if (!keyword) return;
             const keywords = getKeywords();
             if (keywords.includes(keyword)) {
