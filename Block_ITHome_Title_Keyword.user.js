@@ -23,9 +23,14 @@
     const STORAGE_DOWNVOTE_RATIO = 'ithome_comment_downvote_percent';
     const LEGACY_STORAGE_DOWNVOTE_RATIO = 'ithome_comment_downvote_ratio';
     const STORAGE_BLOCK_DEFAULT_USERS = 'ithome_block_default_users';
+    const STORAGE_BLOCK_AD_ARTICLES = 'ithome_block_ad_articles';
 
     function shouldBlockDefaultUsers() {
         return localStorage.getItem(STORAGE_BLOCK_DEFAULT_USERS) !== 'false';
+    }
+
+    function shouldBlockAdArticles() {
+        return localStorage.getItem(STORAGE_BLOCK_AD_ARTICLES) !== 'false';
     }
 
     function getKeywords() {
@@ -245,6 +250,17 @@
                 console.log('[屏蔽] 列表隐藏:', text);
             }
         }
+    }
+
+    function blockAdArticles(root = document) {
+        if (!shouldBlockAdArticles()) return;
+        const cards = [];
+        if (root.nodeType === 1 && root.matches('.placeholder, .news-item')) cards.push(root);
+        root.querySelectorAll?.('.placeholder, .news-item').forEach(card => cards.push(card));
+        cards.forEach(card => {
+            const badge = card.querySelector('.tip.tip-gray');
+            if (badge?.textContent.trim() === '广告') card.style.display = 'none';
+        });
     }
 
     // ==================== 轮播图屏蔽 ====================
@@ -1095,7 +1111,7 @@
 
         const defaultUserSectionTitle = document.createElement('div');
         defaultUserSectionTitle.style.cssText = 'font-size:11px;color:#999;padding:2px 0;';
-        defaultUserSectionTitle.textContent = '默认用户名屏蔽';
+        defaultUserSectionTitle.textContent = '其它屏蔽';
         menu.appendChild(defaultUserSectionTitle);
 
         const defaultUserRow = document.createElement('div');
@@ -1127,6 +1143,31 @@
         defaultUserRow.appendChild(defaultUserLabel);
         defaultUserRow.appendChild(defaultUserToggle);
         menu.appendChild(defaultUserRow);
+
+        const adArticleRow = document.createElement('div');
+        adArticleRow.style.cssText = defaultUserRow.style.cssText;
+        const adArticleLabel = document.createElement('span');
+        adArticleLabel.textContent = '屏蔽广告文章';
+        const adArticleToggle = defaultUserToggle.cloneNode(true);
+        const adArticleKnob = adArticleToggle.firstElementChild;
+        function updateAdArticleToggle() {
+            const enabled = shouldBlockAdArticles();
+            adArticleToggle.setAttribute('aria-checked', String(enabled));
+            adArticleToggle.setAttribute('aria-label', '屏蔽广告文章');
+            adArticleToggle.style.background = enabled ? '#34c759' : '#c7c7cc';
+            adArticleKnob.style.left = enabled ? '18px' : '2px';
+        }
+        updateAdArticleToggle();
+        adArticleToggle.addEventListener('click', e => {
+            e.stopPropagation();
+            const enabled = !shouldBlockAdArticles();
+            localStorage.setItem(STORAGE_BLOCK_AD_ARTICLES, String(enabled));
+            updateAdArticleToggle();
+            if (enabled) blockAdArticles(document);
+            else document.querySelectorAll('.placeholder, .news-item').forEach(card => { if (card.querySelector('.tip.tip-gray')?.textContent.trim() === '广告') card.style.display = ''; });
+        });
+        adArticleRow.append(adArticleLabel, adArticleToggle);
+        menu.appendChild(adArticleRow);
 
         minInput.addEventListener('input', () => {
             const minVal = parseInt(minInput.value, 10);
@@ -1177,6 +1218,7 @@
                         const t = node.querySelector('.plc-title');
                         if (t) blockList(t);
                     }
+                    blockAdArticles(node);
                     node.querySelectorAll?.('.plc-title').forEach(blockList);
                     node.querySelectorAll?.('.slide-title').forEach(blockBanner);
 
@@ -1245,6 +1287,7 @@
     function init() {
         console.log('[屏蔽] 脚本启动');
         document.querySelectorAll('.plc-title').forEach(blockList);
+        blockAdArticles(document);
         document.querySelectorAll('.slide-title').forEach(blockBanner);
         autoCloseBanner();
         hideOpenAppIcon();
