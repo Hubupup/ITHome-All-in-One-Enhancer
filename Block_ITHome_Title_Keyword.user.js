@@ -2,7 +2,7 @@
 // @name         IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      4.6
+// @version      4.7
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -382,7 +382,10 @@
             }
         });
 
-        const commentItem = voteContainer.closest('.comment-item, [class*="comment"], li');
+        // Restrict vote processing to actual vote controls and comment items.
+        // Broad comment/li fallbacks can match the "全部评论" toolbar.
+        if (!voteContainer.matches('.comment-vote, [class*="vote"], [class*="zan"], [class*="support"]')) return;
+        const commentItem = voteContainer.closest('.comment-item') || voteContainer.closest('li:has(.user-name)');
         if (!commentItem) return;
 
         commentItem.dataset.upvotes = upvotes;
@@ -400,11 +403,9 @@
         // 支持多种可能的选择器，提高兼容性
         const selectors = [
             '.comment-vote span',           // 你的HTML示例结构
-            '.comment-item span',           // 通用评论项内span
             '[class*="vote"] span',         // 包含vote的class
             '[class*="zan"] span',          // 包含zan(赞)的class
             '[class*="support"] span',      // 包含support的class
-            'li span',                      // li内的span（兜底）
         ];
 
         const processed = new Set();
@@ -417,7 +418,7 @@
                 if ((text.includes('支持') || text.includes('反对')) && !processed.has(el)) {
                     processed.add(el);
                     // 找到该span的父容器（包含所有投票按钮的容器）
-                    const voteContainer = el.closest('.comment-vote') || el.parentElement;
+                    const voteContainer = el.closest('.comment-vote, [class*="vote"], [class*="zan"], [class*="support"]');
                     if (voteContainer && !voteContainer.dataset.voteProcessed) {
                         voteContainer.dataset.voteProcessed = 'true';
                         processCommentVotes(voteContainer);
