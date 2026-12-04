@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
+// @name         手机网页IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      4.7
+// @version      4.8
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
