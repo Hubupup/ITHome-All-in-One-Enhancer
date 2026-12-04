@@ -16,10 +16,11 @@
 <li>📵 <strong>底部横幅自动关闭</strong>：自动点击并关闭"打开APP"底部横幅。</li>
 <li>👻 <strong>隐藏"打开APP"图标</strong>：移除右下角悬浮的"打开APP"按钮。</li>
 <li>🧧 <strong>红包弹窗移除</strong>：自动删除618/双11等促销红包iframe，彻底告别弹窗。</li>
-<li>🖼️ <strong>评论图片自动展示</strong>：免登录自动解析并显示评论区图片，多图智能网格排版，点击图片在新标签页查看原始大图。</li>
 <li>👎 <strong>低质评论屏蔽</strong>：根据支持/反对比例自动隐藏高反对低支持的低质评论，阈值可配置。</li>
+<li>👤 <strong>默认用户名评论屏蔽</strong>：自动隐藏用户名为“软媒新友”或“软媒用户”后紧跟 7 位数字的评论，默认开启，可在评论屏蔽配置中关闭。</li>
+<li>🖼️ <strong>评论图片自动展示</strong>：免登录自动解析并显示评论区图片，多图智能网格排版，点击图片在新标签页查看原始大图。</li>
 <li>🚫 <strong>用户黑名单</strong>：评论用户名旁显示"屏蔽"按钮，一键拉黑，该用户所有评论自动隐藏。</li>
-<li>📥📤 <strong>黑名单导入/导出</strong>：支持导出为 JSON 文件备份，导入时自动合并去重并兼容旧版黑名单格式。</li>
+<li>📥📤 <strong>黑名单导入/导出</strong>：支持导出为 JSON 文件备份，导入时自动合并去重。</li>
 <li>⚙️ <strong>可视化配置面板</strong>：右下角管理按钮，可直接在页面内修改屏蔽关键词、评论屏蔽阈值，无需编辑代码。</li>
 <li>🌐 <strong>全站覆盖</strong>：支持首页、热榜、分类等所有移动端子页面 (<code>m.ithome.com/*</code>)。</li>
 </ul>
@@ -33,16 +34,6 @@
 <tr>
 <td><img src="ITHome_Before.png" alt="屏蔽前"></td>
 <td><img src="ITHome_After.png" alt="屏蔽后"></td>
-</tr>
-<table>
-<table>
-<tr>
-<th>照片显示前</th>
-<th>照片显示后</th>
-</tr>
-<tr>
-<td><img src="ITHome_ShowPicture_Before.png" alt="照片显示前"></td>
-<td><img src="ITHome_ShowPicture_After.png" alt="照片显示后"></td>
 </tr>
 <table>
 <tr>
@@ -82,12 +73,12 @@ target="_blank">Script Cat</a></li>
 <ul>
 <li><strong>最小互动数</strong>：支持+反对总数达到此值才进行比例判断（默认 4）</li>
 <li><strong>反对/支持比例阈值</strong>：反对数 ÷ 支持数 ≥ 此值时屏蔽该评论（默认 4）</li>
+<li><strong>默认用户名屏蔽</strong>：默认开启，隐藏用户名完整匹配“软媒新友”或“软媒用户”后紧跟 7 位数字的评论；可通过复选框启用或停用。</li>
 </ul>
 
 <h3>用户黑名单</h3>
 <ul>
 <li>评论区的用户名旁会显示红色的<strong>「屏蔽」</strong>按钮，点击即可将该用户加入黑名单并自动隐藏其所有评论</li>
-<li><strong>旧版黑名单平滑兼容</strong></li>
 <li>黑名单支持<strong>导出</strong>为 JSON 文件备份以及<strong>导入</strong>（智能去重合并与补全）</li>
 <li>可在右下角面板中<strong>查看黑名单</strong>，支持输入用户通行证数字ID或用户名快捷移除</li>
 </ul>
