@@ -2,7 +2,7 @@
 // @name         手机网页IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      4.8
+// @version      4.9
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -14,7 +14,7 @@
     'use strict';
 
     // ==================== 默认配置（可通过面板修改，保存在 localStorage） ====================
-    const DEFAULT_KEYWORDS = ['鸿蒙', '余承东', '雷军', '问界', '享界', '尊界', '我国'];
+    const DEFAULT_KEYWORDS = [];
     const DEFAULT_MIN_INTERACTION = 4;
     const DEFAULT_DOWNVOTE_RATIO = 80;
 
@@ -164,7 +164,86 @@
         console.log('[屏蔽] 黑名单已导出，共', list.length, '个用户');
     }
 
+    const SHARED_BLACKLIST_URL = 'https://raw.githubusercontent.com/Hubupup/ITHome-All-in-One-Enhancer/refs/heads/main/Public_Blacklist.json';
+
+    function mergeImportedBlacklist(imported) {
+        if (!Array.isArray(imported)) throw new Error('黑名单格式错误，应为 JSON 数组。');
+        const current = getBlacklist();
+        const normalizedImported = imported.map(normalizeBlacklistItem).filter(Boolean);
+
+        const mergedMap = new Map();
+        current.forEach(item => {
+            const key = item[1] ? `id_${item[1]}` : `name_${item[0]}`;
+            mergedMap.set(key, item);
+        });
+
+        let addedCount = 0;
+        normalizedImported.forEach(item => {
+            const idKey = item[1] ? `id_${item[1]}` : null;
+            const nameKey = item[0] ? `name_${item[0]}` : null;
+            if (idKey && mergedMap.has(idKey)) {
+                const exist = mergedMap.get(idKey);
+                if (!exist[0] && item[0]) exist[0] = item[0];
+                if (!exist[2] && item[2]) exist[2] = item[2];
+            } else if (nameKey && mergedMap.has(nameKey)) {
+                const exist = mergedMap.get(nameKey);
+                if (item[1]) {
+                    mergedMap.delete(nameKey);
+                    exist[1] = item[1];
+                    if (item[2]) exist[2] = item[2];
+                    mergedMap.set(`id_${item[1]}`, exist);
+                }
+            } else {
+                const newKey = idKey || nameKey;
+                if (newKey) { mergedMap.set(newKey, item); addedCount++; }
+            }
+        });
+        const merged = Array.from(mergedMap.values());
+        saveBlacklist(merged);
+        alert(`黑名单导入成功！新增 ${addedCount} 个用户，共 ${merged.length} 个用户。`);
+        console.log('[屏蔽] 黑名单已导入，共', merged.length, '个用户');
+        applyBlacklistToComments(document.body);
+    }
+
+    async function importSharedBlacklist() {
+        try {
+            const response = await fetch(SHARED_BLACKLIST_URL, { cache: 'no-cache' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            mergeImportedBlacklist(await response.json());
+        } catch (err) {
+            alert('共享黑名单获取失败，请确认可以访问 GitHub 后重试。\n' + err.message);
+        }
+    }
+
     function importBlacklist() {
+        const mask = document.createElement('div');
+        mask.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+        const dialog = document.createElement('div');
+        dialog.style.cssText = 'width:100%;max-width:320px;background:#fff;border-radius:10px;padding:18px;box-shadow:0 4px 20px rgba(0,0,0,0.25);';
+        const title = document.createElement('div');
+        title.textContent = '选择导入方式';
+        title.style.cssText = 'font-size:16px;font-weight:bold;color:#333;margin-bottom:8px;';
+        const hint = document.createElement('div');
+        hint.textContent = '导入共享名单需要能够正常访问 Github.com。';
+        hint.style.cssText = 'font-size:12px;color:#888;margin-bottom:14px;';
+        const makeButton = (label, action) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.style.cssText = 'width:100%;padding:10px;margin-top:6px;border:0;border-radius:6px;background:#f2f2f2;color:#333;font-size:14px;cursor:pointer;';
+            button.onclick = () => { mask.remove(); action(); };
+            return button;
+        };
+        dialog.append(title, hint,
+            makeButton('本地导入', openLocalFilePicker),
+            makeButton('导入共享名单', importSharedBlacklist),
+            makeButton('取消', () => {}));
+        mask.appendChild(dialog);
+        mask.onclick = e => { if (e.target === mask) mask.remove(); };
+        document.body.appendChild(mask);
+    }
+
+    function openLocalFilePicker() {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = '.json';
@@ -175,51 +254,7 @@
             reader.onload = (ev) => {
                 try {
                     const imported = JSON.parse(ev.target.result);
-                    if (Array.isArray(imported)) {
-                        const current = getBlacklist();
-                        const normalizedImported = imported.map(normalizeBlacklistItem).filter(Boolean);
-
-                        const mergedMap = new Map();
-                        current.forEach(item => {
-                            const key = item[1] ? `id_${item[1]}` : `name_${item[0]}`;
-                            mergedMap.set(key, item);
-                        });
-
-                        let addedCount = 0;
-                        normalizedImported.forEach(item => {
-                            const idKey = item[1] ? `id_${item[1]}` : null;
-                            const nameKey = item[0] ? `name_${item[0]}` : null;
-
-                            if (idKey && mergedMap.has(idKey)) {
-                                const exist = mergedMap.get(idKey);
-                                if (!exist[0] && item[0]) exist[0] = item[0];
-                                if (!exist[2] && item[2]) exist[2] = item[2];
-                            } else if (nameKey && mergedMap.has(nameKey)) {
-                                const exist = mergedMap.get(nameKey);
-                                if (item[1]) {
-                                    mergedMap.delete(nameKey);
-                                    exist[1] = item[1];
-                                    if (item[2]) exist[2] = item[2];
-                                    mergedMap.set(`id_${item[1]}`, exist);
-                                }
-                            } else {
-                                const newKey = idKey || nameKey;
-                                if (newKey) {
-                                    mergedMap.set(newKey, item);
-                                    addedCount++;
-                                }
-                            }
-                        });
-
-                        const merged = Array.from(mergedMap.values());
-                        saveBlacklist(merged);
-                        alert(`黑名单导入成功！新增 ${addedCount} 个用户，共 ${merged.length} 个用户。`);
-                        console.log('[屏蔽] 黑名单已导入，共', merged.length, '个用户');
-                        // 重新扫描并屏蔽已导入的黑名单用户评论
-                        applyBlacklistToComments(document.body);
-                    } else {
-                        alert('文件格式错误，请选择正确的黑名单 JSON 文件。');
-                    }
+                    mergeImportedBlacklist(imported);
                 } catch (err) {
                     alert('导入失败：' + err.message);
                 }
