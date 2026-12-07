@@ -2,7 +2,7 @@
 // @name         手机网页IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      4.9
+// @version      5.0
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -470,10 +470,9 @@
                     processed.add(el);
                     // 找到该span的父容器（包含所有投票按钮的容器）
                     const voteContainer = el.closest('.comment-vote, [class*="vote"], [class*="zan"], [class*="support"]');
-                    if (voteContainer && !voteContainer.dataset.voteProcessed) {
-                        voteContainer.dataset.voteProcessed = 'true';
-                        processCommentVotes(voteContainer);
-                    }
+                    // Vote text may be populated after the comment markup. Re-read it
+                    // on every scan instead of permanently caching the first result.
+                    if (voteContainer) processCommentVotes(voteContainer);
                 }
             });
         });
@@ -1244,7 +1243,9 @@
     // ==================== 动态监听 ====================
     function observeDOM() {
         const observer = new MutationObserver(mutations => {
-            mutations.forEach(m => {
+                let commentsMayHaveChanged = false;
+                mutations.forEach(m => {
+                    if (m.type === 'childList') commentsMayHaveChanged = true;
                 m.addedNodes.forEach(node => {
                     if (node.nodeType !== 1) return;
 
@@ -1289,6 +1290,11 @@
                         renderCommentImages(node);
                     }
                 });
+
+                // IT之家 can replace vote-count text nodes without adding a
+                // comment element. Re-scan after any content change so those
+                // late-updated counts are evaluated too.
+                if (commentsMayHaveChanged) scanComments(document.body);
 
                 hideOpenAppIcon();
                 blockHongbaoIframe();
