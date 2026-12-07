@@ -17,6 +17,7 @@
 <li>👻 <strong>Hide "Open App" Icon</strong>: Permanently hides the floating "Open in App" button at the bottom-right corner.</li>
 <li>🧧 <strong>Remove Red Packet Popup</strong>: Detects and deletes the iframe used for 618/Double 11 promotional popups.</li>
 <li>👎 <strong>Low-Quality Comment Blocking</strong>: Auto-hides comments with high downvote/upvote ratio, with configurable thresholds.</li>
+<li>🧵 <strong>Expanded Comment Page Main-Comment Exemption</strong>: The main comment remains visible on expanded comment pages, while nested replies still use blacklist, default-username, and downvote-ratio rules.</li>
 <li>👤 <strong>Default Username Comment Blocking</strong>: Hides comments from usernames matching “软媒新友” or “软媒用户” followed by exactly 7 digits. Enabled by default and configurable.</li>
 <li>🖼️ <strong>Comment Image Auto-Display</strong>: Automatically displays images in comments without login, supports smart grid layout for multiple images, and click to view full-size images in a new tab.</li>
 <li>🚫 <strong>User Blacklist</strong>: A "Block" button appears next to each username in comments — one click to blacklist a user and hide all their comments.</li>
@@ -72,7 +73,7 @@ target="_blank">Script Cat</a></li>
 <h3>Comment Blocking Settings</h3>
 <ul>
 <li><strong>Min Interaction Count</strong>: Total upvotes + downvotes must reach this value before ratio judgment (default: 4)</li>
-<li><strong>Downvote/Upvote Ratio Threshold</strong>: Comments with downvotes ÷ upvotes ≥ this value are hidden (default: 4)</li>
+<li><strong>Downvote Percentage Threshold</strong>: Comments with downvotes ÷ (upvotes + downvotes) × 100% ≥ this value are hidden (default: 80%)</li>
 <li><strong>Default Username Blocking</strong>: Enabled by default; hides comments whose username is exactly “软媒新友” or “软媒用户” followed by 7 digits. Toggle it in the comment blocking settings.</li>
 </ul>
 

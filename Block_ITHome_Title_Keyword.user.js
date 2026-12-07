@@ -2,7 +2,7 @@
 // @name         手机网页IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      5.0
+// @version      5.1
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -398,6 +398,16 @@
     }
 
     // ==================== 评论屏蔽 ====================
+    const COMMENT_ITEM_SELECTOR = '.comment-item, li.placeholder.main-floor, li.placeholder.deputy-floor, li:has(.user-name)';
+    const VOTE_CONTAINER_SELECTOR = '.comment-vote, .review-footer, [class*="vote"], [class*="zan"], [class*="support"]';
+    const VOTE_TEXT_SELECTOR = '.stand-by, .oppose, .comment-vote span, [class*="vote"] span, [class*="zan"] span, [class*="support"] span';
+
+    function isSpreadMainComment(element) {
+        if (!/^\/comment\/spread(?:\/|$)/.test(window.location.pathname)) return false;
+        const commentItem = element?.closest(COMMENT_ITEM_SELECTOR);
+        return Boolean(commentItem?.matches('li.placeholder.main-floor'));
+    }
+
     function parseVoteCount(text) {
         const match = text.match(/\d+/);
         return match ? parseInt(match[0], 10) : 0;
@@ -423,22 +433,27 @@
         const spans = voteContainer.querySelectorAll('span');
         let upvotes = 0;
         let downvotes = 0;
+        let hasUpvoteText = false;
+        let hasDownvoteText = false;
 
         spans.forEach(span => {
             const text = span.innerText.trim();
             if (text.includes('支持')) {
+                hasUpvoteText = true;
                 upvotes = parseVoteCount(text);
             } else if (text.includes('反对')) {
+                hasDownvoteText = true;
                 downvotes = parseVoteCount(text);
             }
         });
 
-        // Restrict vote processing to actual vote controls and comment items.
-        // Broad comment/li fallbacks can match the "全部评论" toolbar.
-        if (!voteContainer.matches('.comment-vote, [class*="vote"], [class*="zan"], [class*="support"]')) return;
-        const commentItem = voteContainer.closest('.comment-item') || voteContainer.closest('li:has(.user-name)');
-        if (!commentItem) return;
+        if (!hasUpvoteText && !hasDownvoteText) return;
+        const commentItem = voteContainer.closest(COMMENT_ITEM_SELECTOR);
+        if (!commentItem || isSpreadMainComment(commentItem)) return;
 
+        const voteSignature = `${upvotes}:${downvotes}`;
+        if (commentItem.dataset.voteSignature === voteSignature) return;
+        commentItem.dataset.voteSignature = voteSignature;
         commentItem.dataset.upvotes = upvotes;
         commentItem.dataset.downvotes = downvotes;
         const ratio = upvotes + downvotes > 0 ? (downvotes / (upvotes + downvotes) * 100).toFixed(1) : '0';
@@ -450,31 +465,23 @@
     }
 
     function scanComments(root) {
-        // 基于XPath推断的选择器: 评论项内的投票区域
-        // 支持多种可能的选择器，提高兼容性
-        const selectors = [
-            '.comment-vote span',           // 你的HTML示例结构
-            '[class*="vote"] span',         // 包含vote的class
-            '[class*="zan"] span',          // 包含zan(赞)的class
-            '[class*="support"] span',      // 包含support的class
-        ];
+        if (!root) return;
 
-        const processed = new Set();
+        const voteTextElements = [];
+        if (root.nodeType === 1 && root.matches(VOTE_TEXT_SELECTOR)) {
+            voteTextElements.push(root);
+        }
+        root.querySelectorAll?.(VOTE_TEXT_SELECTOR).forEach(el => voteTextElements.push(el));
 
-        selectors.forEach(selector => {
-            const elements = root.querySelectorAll ? root.querySelectorAll(selector) : [];
-            elements.forEach(el => {
-                const text = el.innerText.trim();
-                // 只处理包含"支持"或"反对"的span
-                if ((text.includes('支持') || text.includes('反对')) && !processed.has(el)) {
-                    processed.add(el);
-                    // 找到该span的父容器（包含所有投票按钮的容器）
-                    const voteContainer = el.closest('.comment-vote, [class*="vote"], [class*="zan"], [class*="support"]');
-                    // Vote text may be populated after the comment markup. Re-read it
-                    // on every scan instead of permanently caching the first result.
-                    if (voteContainer) processCommentVotes(voteContainer);
-                }
-            });
+        const processedContainers = new Set();
+        voteTextElements.forEach(el => {
+            const text = el.innerText.trim();
+            if (!text.includes('支持') && !text.includes('反对')) return;
+
+            const voteContainer = el.closest(VOTE_CONTAINER_SELECTOR);
+            if (!voteContainer || processedContainers.has(voteContainer)) return;
+            processedContainers.add(voteContainer);
+            processCommentVotes(voteContainer);
         });
     }
 
@@ -640,6 +647,7 @@
 
     function hideUserComments(info) {
         document.querySelectorAll('.user-name').forEach(el => {
+            if (isSpreadMainComment(el)) return;
             const otherInfo = getUserInfo(el);
             const matchId = info.userId && otherInfo.userId === info.userId;
             const matchName = !info.userId && info.username && otherInfo.username === info.username;
@@ -662,6 +670,7 @@
         const targetId = typeof target === 'object' ? target.userId : target;
         const targetName = typeof target === 'object' ? target.username : target;
         document.querySelectorAll('.user-name').forEach(el => {
+            if (isSpreadMainComment(el)) return;
             const otherInfo = getUserInfo(el);
             const matchId = targetId && otherInfo.userId === targetId;
             const matchName = targetName && otherInfo.username === targetName;
@@ -725,6 +734,7 @@
     }
 
     function blockBlacklistedUserComment(nameEl, info) {
+        if (isSpreadMainComment(nameEl)) return;
         if (!info) info = getUserInfo(nameEl);
         const isBlocked = checkAndUpdateBlacklist(info);
         if (!isBlocked) return;
@@ -737,6 +747,7 @@
     }
 
     function blockDefaultUsernameComment(nameEl, info) {
+        if (isSpreadMainComment(nameEl)) return;
         if (!shouldBlockDefaultUsers() || !info?.username) return;
         if (!/^(?:软媒新友|软媒用户)\d{7}$/.test(info.username)) return;
 
@@ -751,6 +762,7 @@
     function applyBlacklistToComments(root) {
         const nameEls = root.querySelectorAll ? root.querySelectorAll('.user-name') : [];
         nameEls.forEach(el => {
+            if (isSpreadMainComment(el)) return;
             const info = getUserInfo(el);
             addBlockButton(el, info);
             blockDefaultUsernameComment(el, info);
@@ -1278,9 +1290,11 @@
                     // 如果新增节点包含评论相关结构，扫描评论
                     if (node.classList?.contains('comment-item') ||
                         node.classList?.contains('comment-section') ||
+                        node.classList?.contains('review-footer') ||
                         node.classList?.contains('post-img-list') ||
                         node.querySelector?.('.comment-item') ||
                         node.querySelector?.('.comment-vote') ||
+                        node.querySelector?.('.review-footer') ||
                         node.querySelector?.('.user-name') ||
                         node.querySelector?.('.post-img-list') ||
                         node.querySelector?.('.img-placeholder') ||
@@ -1299,19 +1313,11 @@
                 hideOpenAppIcon();
                 blockHongbaoIframe();
 
-                // 属性变化时也可能需要重新检查评论（如投票数动态更新）
-                if (m.type === 'attributes') {
-                    const target = m.target;
-                    if (target.nodeType === 1) {
-                        const text = target.innerText || '';
-                        if (text.includes('支持') || text.includes('反对')) {
-                            const voteContainer = target.closest('.comment-vote') || target.parentElement;
-                            if (voteContainer) {
-                                voteContainer.dataset.voteProcessed = '';
-                                processCommentVotes(voteContainer);
-                            }
-                        }
-                    }
+                // 投票数字可能通过文本替换或属性变化更新，从变更节点重新找到投票区域。
+                if (m.type === 'attributes' || m.type === 'characterData' || m.type === 'childList') {
+                    const changedElement = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+                    const voteContainer = changedElement?.closest(VOTE_CONTAINER_SELECTOR);
+                    if (voteContainer) processCommentVotes(voteContainer);
                 }
             });
         });
@@ -1320,7 +1326,8 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['style', 'class', 'innerText', 'textContent']
+            characterData: true,
+            attributeFilter: ['style', 'class']
         });
     }
 
