@@ -2,7 +2,7 @@
 // @name         手机网页IT之家 综合优化（关键词屏蔽+免登录显示大图+去广告+用户黑名单）
 // @name:en      ITome block keyword + moveout fuck AD + userblacklist
 // @namespace    https://github.com/Hubupup/Block_ITHome_Title_Keyword/
-// @version      5.1
+// @version      5.2
 // @description  屏蔽指定关键词新闻，评论区图片免登录自动显示与大图浏览，关闭底部横幅，隐藏打开APP图标，移除红包iframe，根据通行证ID屏蔽黑名单
 // @description:en Block keyword news, remove banner ads, auto-hide popups, blacklist users by ID, auto-display comment images without login
 // @author       Hubupup
@@ -299,10 +299,9 @@
     }
 
     // ==================== 轮播图屏蔽 ====================
-    function getSwiper() {
-        const container = document.querySelector('.banner-swiper-container');
-        return container?.swiper || null;
-    }
+    let bannerRetryTimer = null;
+    let bannerRetryAttempts = 0;
+    const BANNER_RETRY_MAX = 20;
 
     function restartAutoplay(swiper) {
         if (!swiper || !swiper.params || !swiper.autoplay) return;
@@ -315,54 +314,88 @@
         }
     }
 
-    function removeSlideViaSwiper(swiper, index) {
-        if (!swiper.removedIndexes) swiper.removedIndexes = new Set();
-        if (swiper.removedIndexes.has(index)) return;
-        swiper.removedIndexes.add(index);
+    function getSlideTitle(slide) {
+        const titleEl = slide.querySelector('.slide-title');
+        const imgEl = slide.querySelector('img[aria-label]');
+        const title = titleEl?.textContent?.trim();
+        const ariaLabel = imgEl?.getAttribute('aria-label')?.trim();
+        return title || ariaLabel || '';
+    }
 
-        try {
-            swiper.removeSlide(index);
-            console.log('[屏蔽] Swiper.removeSlide 成功');
-            restartAutoplay(swiper);
-        } catch (e) {
-            console.warn('[屏蔽] removeSlide 异常，改用 DOM 移除', e);
-            removeSlideByDOM(index);
-            const s = getSwiper();
-            if (s) restartAutoplay(s);
+    function blockAllBanners() {
+        if (bannerRetryTimer) {
+            clearTimeout(bannerRetryTimer);
+            bannerRetryTimer = null;
         }
-    }
 
-    function removeSlideByDOM(index) {
-        document.querySelectorAll(`.swiper-slide[data-swiper-slide-index="${index}"]`)
-            .forEach(s => s.remove());
-        const swiper = getSwiper();
-        if (swiper) swiper.update();
-    }
+        let needsRetry = false;
 
-    function blockBanner(titleEl) {
-        const text = titleEl.innerText.trim();
-        if (!matchesKeywordRules(text)) return;
+        document.querySelectorAll('.banner-swiper-container').forEach(container => {
+            const swiper = container.swiper;
+            if (!swiper) {
+                const hasMatch = [...container.querySelectorAll('.swiper-slide')]
+                    .some(slide => matchesKeywordRules(getSlideTitle(slide)));
+                if (hasMatch) needsRetry = true;
+                return;
+            }
 
-        const slide = titleEl.closest('.swiper-slide');
-        if (!slide) return;
+            let removedAny = false;
 
-        const realIndex = slide.getAttribute('data-swiper-slide-index');
-        if (realIndex === null) return;
+            // removeSlide() 在 loop 模式下会重建克隆节点并重新编号，
+            // 所以每次删除后都必须重新查询当前 DOM，不能缓存旧索引。
+            for (let guard = 0; guard < 50; guard++) {
+                const slides = [
+                    ...container.querySelectorAll(
+                        '.swiper-slide:not(.swiper-slide-duplicate):not(.swiper-slide-blank)'
+                    )
+                ];
 
-        console.log('[屏蔽] 轮播图命中:', text, '索引:', realIndex);
+                const target = slides.find(slide => {
+                    return slide.isConnected && matchesKeywordRules(getSlideTitle(slide));
+                });
+                if (!target) break;
 
-        const swiper = getSwiper();
-        if (swiper) {
-            removeSlideViaSwiper(swiper, parseInt(realIndex));
-        } else {
-            setTimeout(() => {
-                const s = getSwiper();
-                if (s) {
-                    removeSlideViaSwiper(s, parseInt(realIndex));
-                } else {
-                    removeSlideByDOM(realIndex);
+                const text = getSlideTitle(target);
+                const rawIndex = target.getAttribute('data-swiper-slide-index');
+                if (rawIndex === null) break;
+
+                const index = Number(rawIndex);
+                if (!Number.isInteger(index)) break;
+
+                console.log('[屏蔽] 轮播图命中:', text, '索引:', index);
+
+                const beforeCount = swiper.slides?.length || 0;
+
+                try {
+                    swiper.removeSlide(index);
+                } catch (e) {
+                    console.warn('[屏蔽] removeSlide 异常，改用 DOM 移除', e);
+                    target.remove();
+                    swiper.update();
+                    removedAny = true;
+                    break;
                 }
-            }, 500);
+
+                const afterCount = swiper.slides?.length || 0;
+                if (!target.isConnected || afterCount < beforeCount) {
+                    console.log('[屏蔽] Swiper.removeSlide 成功');
+                    removedAny = true;
+                } else {
+                    console.warn('[屏蔽] removeSlide 未生效，停止本次重试');
+                    break;
+                }
+            }
+
+            if (removedAny) restartAutoplay(swiper);
+        });
+
+        if (needsRetry) {
+            if (bannerRetryAttempts < BANNER_RETRY_MAX) {
+                bannerRetryAttempts++;
+                bannerRetryTimer = setTimeout(blockAllBanners, 500);
+            }
+        } else {
+            bannerRetryAttempts = 0;
         }
     }
 
@@ -1256,8 +1289,12 @@
     function observeDOM() {
         const observer = new MutationObserver(mutations => {
                 let commentsMayHaveChanged = false;
+                let bannersMayHaveChanged = false;
                 mutations.forEach(m => {
                     if (m.type === 'childList') commentsMayHaveChanged = true;
+                    if (m.type === 'attributes' && m.attributeName === 'data-swiper-slide-index') {
+                        bannersMayHaveChanged = true;
+                    }
                 m.addedNodes.forEach(node => {
                     if (node.nodeType !== 1) return;
 
@@ -1268,7 +1305,11 @@
                     }
                     blockAdArticles(node);
                     node.querySelectorAll?.('.plc-title').forEach(blockList);
-                    node.querySelectorAll?.('.slide-title').forEach(blockBanner);
+                    if (node.matches?.('.banner-swiper-container') ||
+                        node.closest?.('.banner-swiper-container') ||
+                        node.querySelector?.('.banner-swiper-container, .slide-title')) {
+                        bannersMayHaveChanged = true;
+                    }
 
                     // 横幅关闭按钮
                     if (node.querySelector?.('.open-app-banner .close-btn')) {
@@ -1312,6 +1353,7 @@
 
                 hideOpenAppIcon();
                 blockHongbaoIframe();
+                if (bannersMayHaveChanged) blockAllBanners();
 
                 // 投票数字可能通过文本替换或属性变化更新，从变更节点重新找到投票区域。
                 if (m.type === 'attributes' || m.type === 'characterData' || m.type === 'childList') {
@@ -1327,7 +1369,7 @@
             subtree: true,
             attributes: true,
             characterData: true,
-            attributeFilter: ['style', 'class']
+            attributeFilter: ['style', 'class', 'data-swiper-slide-index']
         });
     }
 
@@ -1336,7 +1378,7 @@
         console.log('[屏蔽] 脚本启动');
         document.querySelectorAll('.plc-title').forEach(blockList);
         blockAdArticles(document);
-        document.querySelectorAll('.slide-title').forEach(blockBanner);
+        blockAllBanners();
         autoCloseBanner();
         hideOpenAppIcon();
         blockHongbaoIframe();
@@ -1347,7 +1389,7 @@
         observeDOM();
 
         setTimeout(() => {
-            document.querySelectorAll('.slide-title').forEach(blockBanner);
+            blockAllBanners();
             hideOpenAppIcon();
             blockHongbaoIframe();
             scanComments(document.body); // 延迟再次扫描评论（应对懒加载）
